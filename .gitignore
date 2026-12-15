@@ -1,0 +1,19 @@
+# Python virtual environment
+.venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# Local database (rebuilt from NY Open Data)
+*.db
+*.sqlite3
+
+# Downloaded raw data
+data/raw/
+
+# Secrets
+.env
+
+# Mac system files
+.DS_Store
