@@ -1,14 +1,19 @@
-"""Prediction methods for Take 5.
+"""Prediction methods.
 
-Every method has the same shape:
+Main-number methods all have the same shape:
 
-    method(history, k, rng) -> list of k different numbers from 1-39
+    method(history, k, rng, pool) -> list of k different numbers from 1..pool
+
+Bonus-ball methods (games with a bonus ball, like the Millionaire Ball):
+
+    method(history, rng, bonus_pool) -> one number from 1..bonus_pool
 
 - history: ONLY the draws that happened before the draw being predicted,
   oldest first. A method can never see the draw it is predicting.
 - k: how many numbers to pick (the "prediction budget").
 - rng: a seeded random generator, used to break ties fairly, so results
   can be repeated exactly.
+- pool / bonus_pool: the game's number range, from engine/games.py.
 
 These first methods are the classic "hot / cold / due" ideas. They are
 here to be TESTED, not because they are expected to work.
@@ -16,44 +21,44 @@ here to be TESTED, not because they are expected to work.
 from collections import Counter
 from functools import partial
 
-ALL_NUMBERS = range(1, 40)
 
+# ---------- main numbers ----------
 
-def random_pick(history, k, rng):
+def random_pick(history, k, rng, pool):
     """Baseline: k numbers chosen completely at random."""
-    return sorted(rng.sample(ALL_NUMBERS, k))
+    return sorted(rng.sample(range(1, pool + 1), k))
 
 
-def hot_numbers(history, k, rng, window=100):
+def hot_numbers(history, k, rng, pool, window=100):
     """Numbers drawn MOST often in the last `window` draws."""
     counts = Counter(n for draw in history[-window:] for n in draw.numbers)
-    ranked = sorted(ALL_NUMBERS, key=lambda n: (-counts[n], rng.random()))
+    ranked = sorted(range(1, pool + 1), key=lambda n: (-counts[n], rng.random()))
     return sorted(ranked[:k])
 
 
-def cold_numbers(history, k, rng, window=100):
+def cold_numbers(history, k, rng, pool, window=100):
     """Numbers drawn LEAST often in the last `window` draws."""
     counts = Counter(n for draw in history[-window:] for n in draw.numbers)
-    ranked = sorted(ALL_NUMBERS, key=lambda n: (counts[n], rng.random()))
+    ranked = sorted(range(1, pool + 1), key=lambda n: (counts[n], rng.random()))
     return sorted(ranked[:k])
 
 
-def overdue_numbers(history, k, rng):
+def overdue_numbers(history, k, rng, pool):
     """Numbers that have gone the longest without being drawn ("due")."""
     last_seen = {}
     for position, draw in enumerate(history):
         for n in draw.numbers:
             last_seen[n] = position
-    ranked = sorted(ALL_NUMBERS, key=lambda n: (last_seen.get(n, -1), rng.random()))
+    ranked = sorted(range(1, pool + 1), key=lambda n: (last_seen.get(n, -1), rng.random()))
     return sorted(ranked[:k])
 
 
-def repeat_last(history, k, rng):
+def repeat_last(history, k, rng, pool):
     """Bet that numbers from the previous draw come back."""
     last = list(history[-1].numbers)
     if k <= len(last):
         return sorted(rng.sample(last, k))
-    others = [n for n in ALL_NUMBERS if n not in last]
+    others = [n for n in range(1, pool + 1) if n not in last]
     return sorted(last + rng.sample(others, k - len(last)))
 
 
@@ -65,4 +70,29 @@ METHODS = {
     "cold_100": partial(cold_numbers, window=100),
     "overdue": overdue_numbers,
     "repeat_last": repeat_last,
+}
+
+
+# ---------- bonus ball ----------
+
+def random_bonus(history, rng, bonus_pool):
+    """Baseline: a random bonus ball."""
+    return rng.randint(1, bonus_pool)
+
+
+def hot_bonus(history, rng, bonus_pool, window=30):
+    """The bonus ball drawn most often in the last `window` draws."""
+    counts = Counter(draw.bonus for draw in history[-window:])
+    return min(range(1, bonus_pool + 1), key=lambda b: (-counts[b], rng.random()))
+
+
+def repeat_last_bonus(history, rng, bonus_pool):
+    """Bet that the previous bonus ball comes back."""
+    return history[-1].bonus
+
+
+BONUS_METHODS = {
+    "random": random_bonus,
+    "hot_30": partial(hot_bonus, window=30),
+    "repeat_last": repeat_last_bonus,
 }

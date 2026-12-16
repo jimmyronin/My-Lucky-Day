@@ -1,40 +1,44 @@
-"""Find draws that are missing from the database.
+"""Find draws that are missing from a game's database.
 
-Builds the list of every draw that SHOULD exist (one per night before
-2021-07-26, then midday + evening every day) and reports which ones
-are not in the database. It only reports; it never changes data.
+Builds the list of every draw that SHOULD exist (using the game's
+schedule from engine/games.py) and reports which ones are not in the
+database. It only reports; it never changes data.
+
+Run from the project folder:
+    python -m scripts.check_gaps --game take5
+    python -m scripts.check_gaps --game millionaire
 """
+import argparse
 import sqlite3
 from collections import Counter
 from datetime import date, timedelta
-from pathlib import Path
 
-DB_FILE = Path(__file__).resolve().parent.parent / "data" / "take5.db"
-TWICE_DAILY_START = date(2021, 7, 26)
+from engine.games import get_game
 
 
-def expected_draws(first, last):
+def expected_draws(game, first, last):
     day = first
     while day <= last:
-        if day >= TWICE_DAILY_START:
-            yield (day, "midday")
-        yield (day, "evening")
+        for session in game.sessions_on(day):
+            yield (day, session)
         day += timedelta(days=1)
 
 
-def main():
-    conn = sqlite3.connect(DB_FILE)
+def main(game):
+    conn = sqlite3.connect(game.db_file)
     rows = conn.execute("SELECT draw_date, session FROM draws").fetchall()
     conn.close()
 
     have = {(date.fromisoformat(d), s) for d, s in rows}
     first = min(d for d, _ in have)
     last = max(d for d, _ in have)
-    missing = [x for x in expected_draws(first, last) if x not in have]
+    missing = [x for x in expected_draws(game, first, last) if x not in have]
 
-    print(f"Checked {first} -> {last}")
+    print(f"{game.name}: checked {first} -> {last}")
     print(f"Draws in database: {len(have)}")
     print(f"Missing draws:     {len(missing)}\n")
+    if not missing:
+        return
 
     print("Missing by year:")
     for year, n in sorted(Counter(d.year for d, _ in missing).items()):
@@ -49,11 +53,12 @@ def main():
     for wd, n in sorted(Counter(d.weekday() for d, _ in missing).items()):
         print(f"   {names[wd]}: {n}")
 
-    print("\nMissing in the twice-daily era (full list):")
-    for d, s in missing:
-        if d >= TWICE_DAILY_START:
-            print(f"   {d} {d:%a} {s}")
+    print("\nMost recent 15 missing draws:")
+    for d, s in missing[-15:]:
+        print(f"   {d} {d:%a} {s}")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--game", required=True, help="take5 or millionaire")
+    main(get_game(parser.parse_args().game))
