@@ -29,7 +29,9 @@ class Game:
 
     @property
     def csv_url(self):
-        return f"https://data.ny.gov/api/views/{self.dataset_id}/rows.csv?accessType=DOWNLOAD"
+        # NY Open Data (Socrata) export endpoint. The older
+        # /api/views/<id>/rows.csv address started returning 410 Gone in Dec 2026.
+        return f"https://data.ny.gov/api/v3/views/{self.dataset_id}/export.csv"
 
     @property
     def raw_file(self):
