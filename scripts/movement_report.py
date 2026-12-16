@@ -1,9 +1,10 @@
-"""Text version of the number-movement map.
+"""Text version of the number-movement map and draw-structure patterns.
 
-Shows the last few draws with an arrow for each sorted position, simple
-draw features, and the evidence the movement methods would use for the
-NEXT draw. This is an evidence viewer, not a promise: check the
-backtester to see whether any of this has ever beaten chance.
+Shows the last few draws with an arrow for each sorted position, each
+draw's shape (zones, odd count, gaps), and the evidence the movement and
+structure methods would use for the NEXT draw. This is an evidence
+viewer, not a promise: check the backtester to see whether any of this
+has ever beaten chance.
 
 Run from the project folder:
     python -m scripts.movement_report --game take5
@@ -15,14 +16,13 @@ from collections import Counter
 from engine.backtest import load_draws
 from engine.games import get_game
 from engine.movement import ARROWS, MovementStore
+from engine.structure import ShapeStore
 
 
-def features(numbers, pool):
-    third = pool / 3
-    low = sum(n <= third for n in numbers)
-    high = sum(n > 2 * third for n in numbers)
-    odd = sum(n % 2 for n in numbers)
-    return f"L/M/H {low}/{len(numbers) - low - high}/{high}  odd {odd}  sum {sum(numbers):>3}"
+def features(shapes, i, numbers):
+    low, mid, high, odd = shapes.shapes["zones_odd"][i]
+    gaps = shapes.shapes["gaps"][i]
+    return f"L/M/H {low}/{mid}/{high}  odd {odd}  gaps {gaps}  sum {sum(numbers):>3}"
 
 
 def main():
@@ -34,6 +34,7 @@ def main():
     game = get_game(args.game)
     draws = load_draws(game)
     store = MovementStore().update(draws)
+    shapes = ShapeStore().update(draws, game.pool)
     n = len(draws)
 
     print(f"{game.name} -- movement map, last {args.last} draws")
@@ -47,7 +48,7 @@ def main():
             step = f"{store.deltas[i][pos]:+d}" if store.deltas[i] else ""
             cells.append(f"{value:>2}{arrow}{step:<4}")
         bonus = f"  {game.bonus_name[:4]} {d.bonus}" if game.bonus_pool else ""
-        print(f"{d.draw_date} {d.session[:3]}  " + " ".join(cells) + f"   {features(d.numbers, game.pool)}{bonus}")
+        print(f"{d.draw_date} {d.session[:3]}  " + " ".join(cells) + f"   {features(shapes, i, d.numbers)}{bonus}")
 
     current = draws[-1].numbers
     print(f"\nLatest movement: {store.sigs[-1]}  (U = up, D = down, S = same)")
@@ -68,6 +69,17 @@ def main():
             print(f"   candidates for next draw (votes): {top}")
         else:
             print("   no matches -- this method would fall back to a random pick")
+
+    print("\n--- Structure patterns (shape of the latest draw) ---")
+    for label, name in (("struct_match: same low/mid/high + odd count", "zones_odd"),
+                        ("gap_match: same spacing pattern", "gaps")):
+        shape, matches = shapes.analogs(n, name)
+        votes = Counter(x for j in matches for x in draws[j + 1].numbers)
+        print(f"\n{label}  {shape}")
+        print(f"   matched {len(matches)} times in history")
+        if matches:
+            top = ", ".join(f"{x} ({c})" for x, c in votes.most_common(8))
+            print(f"   numbers in the draw AFTER each match (votes): {top}")
 
     print("\nReminder: run `python -m engine.backtest --game "
           f"{game.key}` to see whether these methods have ever beaten chance.")

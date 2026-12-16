@@ -15,13 +15,15 @@ Bonus-ball methods (games with a bonus ball, like the Millionaire Ball):
   can be repeated exactly.
 - pool / bonus_pool: the game's number range, from engine/games.py.
 
-The classic "hot / cold / due" ideas and the Phase 2 movement methods
-are all here to be TESTED, not because they are expected to work.
+The classic "hot / cold / due" ideas and the Phase 2 movement and
+structure methods are all here to be TESTED, not because they are expected to work.
 """
 from collections import Counter
 from functools import partial
 
 from engine.movement import STORE
+from engine.structure import STORE as SHAPE_STORE
+from engine.structure import zone_of
 
 
 # ---------- main numbers ----------
@@ -140,4 +142,41 @@ METHODS.update({
     "move_match_2": partial(movement_match, length=2, loose=True),
     "trend_cont": partial(trend, mode="continue"),
     "trend_rev": partial(trend, mode="reverse"),
+})
+
+
+# ---------- structure methods (Phase 2, part 2) ----------
+
+
+def structure_match(history, k, rng, pool, shape="zones_odd"):
+    """Find past draws with the same shape as the latest draw and vote for
+    the numbers that appeared in the draw right AFTER each of them."""
+    SHAPE_STORE.update(history, pool)
+    _, matches = SHAPE_STORE.analogs(len(history), shape)
+    votes = Counter(n for i in matches for n in history[i + 1].numbers)
+    return _rank(votes, k, rng, pool)
+
+
+def zone_forecast(history, k, rng, pool):
+    """Use same-shape matches to estimate how many winners each zone
+    (low / mid / high) gets next, per number in that zone, and pick from
+    the zone with the best rate. Numbers inside a zone are chosen at random."""
+    SHAPE_STORE.update(history, pool)
+    _, matches = SHAPE_STORE.analogs(len(history), "zones_odd")
+    totals = [0, 0, 0]
+    for i in matches:
+        for n in history[i + 1].numbers:
+            totals[zone_of(n, pool)] += 1
+    sizes = [0, 0, 0]
+    for n in range(1, pool + 1):
+        sizes[zone_of(n, pool)] += 1
+    rate = {z: totals[z] / sizes[z] for z in range(3)}
+    votes = Counter({n: rate[zone_of(n, pool)] for n in range(1, pool + 1)})
+    return _rank(votes, k, rng, pool)
+
+
+METHODS.update({
+    "struct_match": partial(structure_match, shape="zones_odd"),
+    "gap_match": partial(structure_match, shape="gaps"),
+    "zone_pick": zone_forecast,
 })
