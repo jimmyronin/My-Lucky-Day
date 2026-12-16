@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_grid.html" import grid %}
+{% block title %}{{ game.name }} &middot; movement map{% endblock %}
+{% block content %}
+<h1>{{ game.name }} &middot; movement map</h1>
+<p class="lede">Each row is one draw. All {{ game.pool }} numbers are cells; the drawn ones light up.
+Color shows how that number's sorted position moved since the draw before:
+<span class="key U">up</span> <span class="key D">down</span> <span class="key S">same</span>.
+Newest draw on top.</p>
+
+<form class="controls" method="get">
+  Show last <input type="number" name="last" value="{{ last }}" min="5" max="200"> draws
+  <button>Update</button>
+</form>
+
+<section class="panel">
+  <h2>Pattern grid</h2>
+  <div class="grid">
+    {% for row in rows %}{{ grid(row, game.pool) }}{% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Movement table</h2>
+  <table>
+    <thead><tr><th>draw</th>{% for p in range(1, game.pick + 1) %}<th>pos {{ p }}</th>{% endfor %}
+      <th>L/M/H</th><th>odd</th><th>gaps</th><th>sum</th>{% if game.bonus_pool %}<th>{{ game.bonus_name }}</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td class="mono">{{ row.draw.draw_date }} {{ row.draw.session[:3] }}</td>
+        {% for n in row.draw.numbers %}
+          {% set d = row.sig[loop.index0] if row.sig else 'N' %}
+          <td class="mono move {{ d }}">{{ n }}
+            {% if row.delta %}<small>{{ {'U': '▲', 'D': '▼', 'S': '='}[d] }}{{ '%+d' % row.delta[loop.index0] }}</small>{% endif %}</td>
+        {% endfor %}
+        <td class="mono">{{ row.zones }}</td><td class="mono">{{ row.odd }}</td>
+        <td class="mono">{{ row.gaps }}</td><td class="mono">{{ row.total }}</td>
+        {% if game.bonus_pool %}<td class="mono">{{ row.draw.bonus }}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="note">gaps: T = tight (1&ndash;2 apart), M = medium (3&ndash;8), W = wide (9+). L/M/H = how many numbers fall in the low, middle and high third.</p>
+</section>
+
+<section class="panel">
+  <h2>Side by side: when this movement happened before</h2>
+  <p>Latest movement: <span class="mono sig">{{ latest_sig }}</span>
+     (position 1&ndash;{{ game.pick }}: U = up, D = down, S = same).
+     It has happened <strong>{{ match_count }}</strong> times before. The most recent ones are below,
+     each followed by <em>the draw that came next</em>.</p>
+
+  <div class="compare">
+    <div class="example now">
+      <p class="label">Now</p>
+      {% for row in now %}{{ grid(row, game.pool) }}{% endfor %}
+      <div class="gridrow unknown"><span class="rowlabel">next draw</span><span class="cells q">?</span></div>
+    </div>
+    {% for ex in examples %}
+    <div class="example">
+      <p class="label">Match {{ loop.index }}</p>
+      {{ grid(ex[0], game.pool) }}{{ grid(ex[1], game.pool, extra="matched") }}{{ grid(ex[2], game.pool, extra="after") }}
+    </div>
+    {% else %}
+    <p class="warn">No earlier match yet.</p>
+    {% endfor %}
+  </div>
+  <p class="note">Matches are found automatically, but a match is not a prediction. The scoreboard shows whether
+  using them (move_match_1) has ever beaten chance.</p>
+</section>
+{% endblock %}

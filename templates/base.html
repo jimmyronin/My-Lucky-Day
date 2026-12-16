@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}My Lucky Day{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('home') }}">MY LUCKY DAY</a>
+    <nav>
+      {% for key, g in games.items() %}
+        <span class="navgame">{{ g.name }}:
+          <a href="{{ url_for('movement_map', key=key) }}">map</a>
+          <a href="{{ url_for('scoreboard', key=key) }}">scoreboard</a>
+          <a href="{{ url_for('prediction', key=key) }}">predict</a>
+          <a href="{{ url_for('draws_page', key=key) }}">add draw</a>
+        </span>
+      {% endfor %}
+    </nav>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <footer>
+    Lottery draws are designed to be random. Patterns in past draws do not guarantee future results.
+    Every claim on these pages comes from walk-forward testing against chance.
+  </footer>
+</body>
+</html>

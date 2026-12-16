@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Patterns in chaos, tested honestly</h1>
+<p class="lede">Every pattern idea is tested on draws it has never seen, and compared with what pure chance gives.
+If nothing beats chance, this app says so.</p>
+<p class="note">The scoreboard and prediction pages re-test every method, so the first visit after loading new draws
+takes about 10 seconds. After that they are instant until the next draw is loaded.</p>
+
+<div class="cards">
+{% for s in summary %}
+  <section class="card">
+    <h2>{{ s.game.name }}</h2>
+    <p class="rules">{{ s.game.pick }} of 1&ndash;{{ s.game.pool }}{% if s.game.bonus_pool %} + {{ s.game.bonus_name }} 1&ndash;{{ s.game.bonus_pool }}{% endif %}</p>
+    {% if s.draws %}
+      <p><span class="big">{{ "{:,}".format(s.draws) }}</span> draws, {{ s.first.draw_date }} &rarr; {{ s.last.draw_date }}</p>
+      <p class="label">Latest draw ({{ s.last.draw_date }} {{ s.last.session }})</p>
+      <div class="balls">
+        {% for n in s.last.numbers %}<span class="ball">{{ n }}</span>{% endfor %}
+        {% if s.game.bonus_pool %}<span class="ball bonus">{{ s.last.bonus }}</span>{% endif %}
+      </div>
+      <p class="links">
+        <a href="{{ url_for('movement_map', key=s.game.key) }}">Movement map &rarr;</a>
+        <a href="{{ url_for('scoreboard', key=s.game.key) }}">Scoreboard &rarr;</a>
+        <a href="{{ url_for('prediction', key=s.game.key) }}">Prediction &rarr;</a>
+        <a href="{{ url_for('draws_page', key=s.game.key) }}">Add a draw &rarr;</a>
+      </p>
+    {% else %}
+      <p class="warn">No database yet. Run:<br>
+        <code>python -m scripts.download_data --game {{ s.game.key }}</code><br>
+        <code>python -m scripts.load_data --game {{ s.game.key }}</code></p>
+    {% endif %}
+  </section>
+{% endfor %}
+</div>
+{% endblock %}

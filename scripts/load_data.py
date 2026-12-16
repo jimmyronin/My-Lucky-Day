@@ -11,6 +11,9 @@ Rules enforced (rules for each game come from engine/games.py):
   All backtesting uses seq, so a prediction for draw N can only
   ever see draws with seq < N (no peeking at the future).
 - Missing draws are never invented; scripts/check_gaps.py reports them.
+- Manually entered draws (scripts/manual_draws.py) fill in results the
+  official file has not posted yet. They are labeled source = 'manual'.
+  Official data always wins; a warning is printed if they disagree.
 
 Run from the project folder:
     python -m scripts.load_data --game take5
@@ -22,6 +25,7 @@ import sqlite3
 from datetime import datetime
 
 from engine.games import get_game
+from scripts.manual_draws import list_manual
 
 SESSION_ORDER = {"midday": 0, "evening": 1}  # midday happens first each day
 
@@ -85,14 +89,28 @@ def load(game):
                 if problem:
                     problems.append(f"line {line_no} {session}: {problem} -> {row[num_col]}")
                     continue
-                draws.append((day, session, numbers, bonus))
+                draws.append((day, session, numbers, bonus, f"ny_open_data_{game.dataset_id}"))
+
+    # Manual draws fill gaps only; official data wins.
+    official = {(d[0], d[1]): d for d in draws}
+    manual_used, conflicts = 0, []
+    for m in list_manual(game):
+        day = datetime.strptime(m["draw_date"], "%Y-%m-%d").date()
+        key = (day, m["session"])
+        if key in official:
+            o = official[key]
+            if tuple(o[2]) != m["numbers"] or (game.bonus_pool and o[3] != m["bonus"]):
+                conflicts.append(f"{day} {m['session']}: you entered {m['numbers']}, official is {tuple(o[2])}")
+            continue
+        draws.append((day, m["session"], list(m["numbers"]), m["bonus"], "manual"))
+        manual_used += 1
 
     # Chronological order: by date, then midday before evening.
     draws.sort(key=lambda d: (d[0], SESSION_ORDER[d[1]]))
 
     # Catch the same date+session appearing twice in the source.
     seen, duplicates = set(), []
-    for day, session, _, _ in draws:
+    for day, session, _, _, _ in draws:
         if (day, session) in seen:
             duplicates.append(f"{day} {session}")
         seen.add((day, session))
@@ -105,9 +123,8 @@ def load(game):
         "INSERT INTO draws (seq, draw_date, session, era, n1, n2, n3, n4, n5, bonus, source) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
-            (seq, day.isoformat(), session, game.era_for(day), *numbers, bonus,
-             f"ny_open_data_{game.dataset_id}")
-            for seq, (day, session, numbers, bonus) in enumerate(draws, start=1)
+            (seq, day.isoformat(), session, game.era_for(day), *numbers, bonus, source)
+            for seq, (day, session, numbers, bonus, source) in enumerate(draws, start=1)
         ],
     )
     conn.commit()
@@ -118,6 +135,9 @@ def load(game):
     print(f"Rejected draws: {len(problems)}")
     for p in problems[:10]:
         print("   ", p)
+    print(f"Manual draws used: {manual_used}")
+    for c in conflicts:
+        print(f"   WARNING -- manual entry differs from official data (official kept): {c}")
     print("\nDraws per era:")
     for era, count, first, last in conn.execute(
         "SELECT era, COUNT(*), MIN(draw_date), MAX(draw_date) "

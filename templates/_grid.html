@@ -1,0 +1,17 @@
+{# One Tetris-style row: every number in the pool is a cell; drawn numbers light up,
+   colored by how their sorted position moved since the draw before. #}
+{% macro grid(row, pool, label=True, extra="") %}
+<div class="gridrow {{ extra }}">
+  {% if label %}<span class="rowlabel">{{ row.draw.draw_date }} {{ row.draw.session[:3] }}</span>{% endif %}
+  <span class="cells" style="--pool: {{ pool }}">
+  {% for n in range(1, pool + 1) %}
+    {% if n in row.cells %}
+      {% set d, step = row.cells[n] %}
+      <span class="cell on {{ d }}" title="{{ n }}{% if step is not none %} ({{ '%+d' % step }}){% endif %}">{{ n }}</span>
+    {% else %}
+      <span class="cell{% if n % 5 == 0 %} tick{% endif %}"></span>
+    {% endif %}
+  {% endfor %}
+  </span>
+</div>
+{% endmacro %}

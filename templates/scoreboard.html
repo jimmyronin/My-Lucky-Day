@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}{{ game.name }} &middot; scoreboard{% endblock %}
+{% macro zbar(z, bar) %}
+  {% set w = [(z | abs) / 4 * 50, 50] | min %}
+  <span class="zbar">
+    <span class="zline" style="left: {{ 50 + bar / 4 * 50 }}%"></span>
+    <span class="zfill {{ 'pos' if z > 0 else 'neg' }}{{ ' edge' if z > bar else '' }}"
+      style="{{ 'left: 50%' if z > 0 else 'right: 50%' }}; width: {{ w }}%"></span>
+  </span>
+{% endmacro %}
+{% block content %}
+<h1>{{ game.name }} &middot; scoreboard</h1>
+<p class="lede">Every method predicted each of the last <strong>{{ sb.test }}</strong> draws
+(from {{ sb.first.draw_date }}) using only the draws before it, picking 5 numbers.
+Bars show <strong>z</strong>: how far above or below pure chance it landed. The amber line is the bar a method
+must clear to count as a real edge (z &gt; {{ '%.2f' % sb.bar }}, raised because many methods are tested).</p>
+{% if sb.test < 500 %}<p class="warn">Only {{ sb.test }} test draws: results this small are weak evidence either way.</p>{% endif %}
+
+<section class="panel">
+  <h2>Main numbers</h2>
+  <table>
+    <thead><tr><th>method</th><th>avg hits</th><th>z</th><th class="wide">vs chance</th>
+      {% for h in range(sb.chance_dist | length) %}<th>{{ h }} hits</th>{% endfor %}</tr></thead>
+    <tbody>
+      <tr class="chance"><td>(chance)</td><td class="mono">{{ '%.3f' % sb.mean }}</td><td></td><td></td>
+        {% for p in sb.chance_dist %}<td class="mono">{{ '%.1f' % (p * 100) }}%</td>{% endfor %}</tr>
+      {% for m in sb.methods %}
+      <tr{% if m.name == 'random' %} class="baseline"{% endif %}>
+        <td>{{ m.name }}</td><td class="mono">{{ '%.3f' % m.avg }}</td><td class="mono">{{ '%.2f' % m.z }}</td>
+        <td>{{ zbar(m.z, sb.bar) }}</td>
+        {% for p in m.dist %}<td class="mono">{{ '%.1f' % (p * 100) }}%</td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if sb.bonus %}
+<section class="panel">
+  <h2>{{ game.bonus_name }}</h2>
+  <table>
+    <thead><tr><th>method</th><th>hit rate</th><th>z</th><th class="wide">vs chance ({{ '%.0f' % (100 / game.bonus_pool) }}%)</th></tr></thead>
+    <tbody>
+    {% for m in sb.bonus %}
+      <tr{% if m.name == 'random' %} class="baseline"{% endif %}>
+        <td>{{ m.name }}</td><td class="mono">{{ '%.1f' % (m.rate * 100) }}%</td>
+        <td class="mono">{{ '%.2f' % m.z }}</td><td>{{ zbar(m.z, sb.bonus_bar) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>Pattern Life Cycle Engine</h2>
+  <h3>Adaptive strategies (edge needs z &gt; {{ '%.2f' % sb.adaptive_bar }})</h3>
+  <table>
+    <thead><tr><th>strategy</th><th>avg hits</th><th>z</th><th class="wide">vs chance</th></tr></thead>
+    <tbody>
+    {% for a in sb.adaptive %}
+      <tr><td>{{ a.name }}</td><td class="mono">{{ '%.3f' % a.avg }}</td><td class="mono">{{ '%.2f' % a.z }}</td>
+        <td>{{ zbar(a.z, sb.adaptive_bar) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if sb.persistence %}
+  <h3>Do hot streaks continue?</h3>
+  <p>On <strong>{{ sb.persistence.n }}</strong> occasions a method had been hot over its last {{ sb.window }} draws.
+  On the very next draw it averaged <strong class="mono">{{ '%.3f' % sb.persistence.avg }}</strong> hits
+  vs chance <span class="mono">{{ '%.3f' % sb.mean }}</span> (z = {{ '%.2f' % sb.persistence.z }}).
+  {% if sb.persistence.z > 2 %}That looks like continuation &mdash; re-test before believing it.
+  {% else %}Being hot recently did not carry forward.{% endif %}</p>
+  {% endif %}
+
+  <h3>Life cycle status now</h3>
+  <table>
+    <thead><tr><th>method</th><th>last {{ sb.window }}</th><th>z</th><th>status</th><th>hot spells</th>
+      <th>longest spell</th><th>weight</th></tr></thead>
+    <tbody>
+    {% for s in sb.status %}
+      <tr><td>{{ s.name }}</td><td class="mono">{{ '%.3f' % s.avg }}</td><td class="mono">{{ '%.2f' % s.z }}</td>
+        <td><span class="pill {{ s.status }}">{{ s.status }}</span></td>
+        <td class="mono">{{ s.spells }}</td><td class="mono">{{ s.longest }}</td>
+        <td class="mono">{{ '%.1f' % (s.weight * 100) }}%</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="note">Even weight would be {{ '%.1f' % (sb.even * 100) }}% each. Hot spells also appear in pure random data,
+  so a hot method is not evidence by itself.</p>
+</section>
+{% endblock %}

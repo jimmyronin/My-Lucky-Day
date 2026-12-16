@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}{{ game.name }} &middot; prediction{% endblock %}
+{% block content %}
+<h1>{{ game.name }} &middot; prediction</h1>
+<p class="lede">Latest draw in data: <span class="mono">{{ r.latest.draw_date }} {{ r.latest.session }}</span>
+({{ r.latest.numbers | join(' ') }}). Predicting the next draw (<span class="mono">{{ next_label }}</span>) and the 2 after it.
+Evidence: walk-forward test on the last {{ test }} draws.</p>
+
+{% if saved == 'new' %}<p class="ok">Prediction saved and locked.</p>
+{% elif saved == 'locked' %}<p class="warn">A prediction after this draw was already saved. The original was kept.</p>{% endif %}
+
+{% if r.recommended[1] %}
+<section class="verdict good">
+  <h2>Validated evidence found</h2>
+  <p>Recommended for the next draw: <span class="balls inline">{% for n in r.recommended[1] %}<span class="ball">{{ n }}</span>{% endfor %}</span></p>
+  <p>Backed by: {{ r.validated[1] | join(', ') }}. Re-test on new draws before trusting this.</p>
+</section>
+{% else %}
+<section class="verdict weak">
+  <h2>Evidence too weak</h2>
+  <p>No pattern method has beaten chance in walk-forward testing (the bar is z &gt; {{ '%.2f' % r.bar }}).
+  <strong>Recommended numbers: none.</strong> Anything below is no better than a random pick.</p>
+</section>
+{% endif %}
+
+<form method="post" action="{{ url_for('save_prediction', key=game.key) }}">
+  {% if already %}
+    <button disabled>Prediction after {{ r.latest.draw_date }} {{ r.latest.session }} already locked</button>
+  {% else %}
+    <button>Make &amp; lock this prediction</button>
+  {% endif %}
+</form>
+
+<section class="panel">
+  <h2>Pattern votes for the next draw <small>(exploration, not a recommendation)</small></h2>
+  <table>
+    <thead><tr><th>rank</th><th>number</th><th>votes</th><th>best z</th><th>picked by</th></tr></thead>
+    <tbody>
+    {% for x in r.ranked[:10] %}
+      {% set sup = r.supporters[x] %}
+      <tr><td class="mono">{{ loop.index }}</td><td><span class="ball small">{{ x }}</span></td>
+        <td class="mono">{{ r.votes[x] }}</td>
+        <td class="mono">{{ '%.2f' % best_z[x] }}</td>
+        <td>{{ sup | join(', ') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p>Pattern-consensus combination (tracked, not recommended):
+    <span class="balls inline">{% for n in r.consensus %}<span class="ball small">{{ n }}</span>{% endfor %}</span>
+    {% if game.bonus_pool %} + {{ game.bonus_name }} <span class="ball small bonus">{{ r.bonus_pick }}</span>{% endif %}</p>
+</section>
+
+<section class="panel">
+  <h2>Method evidence <small>(z by how far ahead; 1 = next draw)</small></h2>
+  <table>
+    <thead><tr><th>method</th><th>z(1)</th><th>z(2)</th><th>z(3)</th><th>status</th><th>picks now</th></tr></thead>
+    <tbody>
+    {% for n in evidence_order %}{% set e = r.evidence[n] %}
+      {% set st = 'validated' if e[1] > r.bar else ('weak' if e[1] > 0 else 'none') %}
+      <tr><td>{{ n }}</td>
+        {% for h in (1, 2, 3) %}<td class="mono">{{ '%.2f' % e[h] }}</td>{% endfor %}
+        <td><span class="pill {{ st }}">{{ st }}</span></td>
+        <td class="mono">{{ r.picks_now[n] | join(' ') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if game.bonus_pool %}
+  <p>{{ game.bonus_name }}:
+    {% for n, z in r.bonus_z.items() %}{{ n }} z = {{ '%.2f' % z }}{% if not loop.last %}, {% endif %}{% endfor %}.
+    {% if r.bonus_ok %}Validated.{% else %}Evidence too weak.{% endif %}</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Saved predictions and how they did</h2>
+  {% if history %}
+  <table>
+    <thead><tr><th>#</th><th>made after</th><th>ahead</th><th>target draw</th><th>consensus pick</th>
+      <th>drawn</th><th>hits</th><th>recommended</th></tr></thead>
+    <tbody>
+    {% for h in history %}
+      <tr><td class="mono">{{ h.id }}</td><td class="mono">{{ h.after }}</td><td class="mono">{{ h.horizon }}</td>
+        <td class="mono">{{ h.target or 'not drawn yet' }}</td><td class="mono">{{ h.numbers }}</td>
+        <td class="mono">{{ h.target_numbers | join(' ') if h.target_numbers else '' }}</td>
+        <td class="mono">{{ '?' if h.hits is none else h.hits }}{% if h.bonus_hit %} +MB{% endif %}</td>
+        <td class="mono">{{ h.recommended or 'none' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% for s in summary %}
+    <p class="mono">{{ s.horizon }} ahead: {{ s.n }} scored, avg {{ '%.2f' % s.avg }} hits vs chance {{ '%.2f' % s.chance }}</p>
+  {% endfor %}
+  <p class="note">A handful of saved predictions proves nothing either way; the scoreboard is the real test.</p>
+  {% else %}
+  <p>No saved predictions yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

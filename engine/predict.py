@@ -198,51 +198,71 @@ def show_prediction(game, k, test, r):
             print(f"EVIDENCE TOO WEAK. Pattern vote (exploration only): {r['bonus_pick']}")
 
 
-def show_history(game):
+def load_history(game):
+    """Every saved prediction, scored against the real draw if it has
+    happened. Returns (rows, summary) for the CLI and the web page."""
     draws = load_draws(game)
     position = {(d.draw_date, d.session): i for i, d in enumerate(draws)}
     conn = sqlite3.connect(game.db_file)
     conn.executescript(PREDICTIONS_SCHEMA)
-    rows = conn.execute(
+    saved = conn.execute(
         "SELECT id, made_at, after_date, after_session, horizon, k, numbers, recommended, bonus "
         "FROM predictions ORDER BY id"
     ).fetchall()
     conn.close()
 
+    rows, scored = [], {h: [] for h in HORIZONS}
+    for pid, made, a_date, a_sess, h, k, nums, rec, bonus in saved:
+        i = position.get((a_date, a_sess))
+        target = draws[i + h] if i is not None and i + h < len(draws) else None
+        pick = {int(x) for x in nums.split()}
+        rec_pick = {int(x) for x in rec.split()}
+        row = {"id": pid, "made_at": made, "after": f"{a_date} {a_sess}", "horizon": h,
+               "numbers": nums, "recommended": rec, "bonus": bonus, "target": None,
+               "target_numbers": None, "hits": None, "rec_hits": None, "bonus_hit": None}
+        if target:
+            row["target"] = f"{target.draw_date} {target.session}"
+            row["target_numbers"] = target.numbers
+            row["hits"] = len(pick & set(target.numbers))
+            row["rec_hits"] = len(rec_pick & set(target.numbers)) if rec_pick else None
+            if game.bonus_pool and bonus is not None:
+                row["bonus_hit"] = bonus == target.bonus
+            scored[h].append((k, row["hits"]))
+        rows.append(row)
+
+    summary = []
+    for h in HORIZONS:
+        if scored[h]:
+            n = len(scored[h])
+            mean, _ = chance_mean_and_sd(game, scored[h][0][0])
+            dist = Counter(x for _, x in scored[h])
+            summary.append({"horizon": h, "n": n, "avg": sum(x for _, x in scored[h]) / n,
+                            "chance": mean, "dist": dict(sorted(dist.items()))})
+    return rows, summary
+
+
+def show_history(game):
+    rows, summary = load_history(game)
     print(f"{game.name} -- saved predictions and how they did\n")
     if not rows:
         print("No saved predictions yet. Run without --history to make one.")
         return
     print(f"{'#':>4} {'made after':<19}{'h':>2}  {'target draw':<19}{'consensus':<18}{'hits':>5}"
           f"{'recommended':>14}{'hits':>5}")
-    scored = {h: [] for h in HORIZONS}
-    for pid, made, a_date, a_sess, h, k, nums, rec, bonus in rows:
-        i = position.get((a_date, a_sess))
-        target = draws[i + h] if i is not None and i + h < len(draws) else None
-        pick = [int(x) for x in nums.split()]
-        rec_pick = [int(x) for x in rec.split()]
-        if target:
-            hits = len(set(pick) & set(target.numbers))
-            rec_hits = str(len(set(rec_pick) & set(target.numbers))) if rec_pick else "-"
-            scored[h].append((k, hits))
-            when = f"{target.draw_date} {target.session[:3]}"
-            if game.bonus_pool and bonus is not None:
-                when += "*" if bonus == target.bonus else ""
-        else:
-            hits, rec_hits, when = "?", "-", "not drawn yet"
-        print(f"{pid:>4} {a_date + ' ' + a_sess[:3]:<19}{h:>2}  {when:<19}{nums:<18}{hits:>5}"
-              f"{rec or 'none':>14}{rec_hits:>5}")
-
+    for r in rows:
+        after = r["after"][:14]
+        when = r["target"][:14] if r["target"] else "not drawn yet"
+        if r["bonus_hit"]:
+            when += "*"
+        hits = "?" if r["hits"] is None else r["hits"]
+        rec_hits = "-" if r["rec_hits"] is None else r["rec_hits"]
+        print(f"{r['id']:>4} {after:<19}{r['horizon']:>2}  {when:<19}{r['numbers']:<18}{hits:>5}"
+              f"{r['recommended'] or 'none':>14}{rec_hits:>5}")
     print()
-    for h in HORIZONS:
-        if not scored[h]:
-            continue
-        n = len(scored[h])
-        avg = sum(x for _, x in scored[h]) / n
-        mean, _ = chance_mean_and_sd(game, scored[h][0][0])
-        dist = Counter(x for _, x in scored[h])
-        spread = ", ".join(f"{m} hits: {dist[m]}" for m in sorted(dist))
-        print(f"horizon {h}: {n} scored, avg {avg:.2f} hits vs chance {mean:.2f}  ({spread})")
+    for s in summary:
+        spread = ", ".join(f"{m} hits: {c}" for m, c in s["dist"].items())
+        print(f"horizon {s['horizon']}: {s['n']} scored, avg {s['avg']:.2f} hits "
+              f"vs chance {s['chance']:.2f}  ({spread})")
     if game.bonus_pool:
         print(f"* = {game.bonus_name} matched")
     print("A handful of saved predictions proves nothing either way; the backtest is the real test.")

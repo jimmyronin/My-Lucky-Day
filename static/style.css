@@ -1,0 +1,145 @@
+/* My Lucky Day -- dark instrument-panel theme */
+:root {
+  --bg: #0f1114;
+  --panel: #171a1f;
+  --line: #2a2f37;
+  --text: #e6e2d8;
+  --muted: #8c8a84;
+  --amber: #f2a93b;
+  --amber-dim: #7a5520;
+  --up: #f2a93b;      /* moved up */
+  --down: #4fa3d9;    /* moved down */
+  --same: #b9b4a8;    /* stayed the same */
+  --good: #5cbf7a;
+  --bad: #d9654f;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: "Archivo", system-ui, sans-serif; line-height: 1.5;
+}
+a { color: var(--amber); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.mono, code, table td.mono { font-family: var(--mono); }
+h1 { font-weight: 800; letter-spacing: -0.01em; margin: 0 0 0.4rem; }
+h2 { font-size: 1.1rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--amber); margin: 0 0 0.8rem; }
+h2 small { color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 400; }
+h3 { font-size: 0.95rem; margin: 1.4rem 0 0.5rem; }
+
+.topbar {
+  display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: baseline;
+  padding: 0.9rem 1.5rem; border-bottom: 1px solid var(--line); background: #0b0d10;
+}
+.brand { font-family: var(--mono); font-weight: 600; letter-spacing: 0.2em; color: var(--amber); }
+nav { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; font-size: 0.9rem; color: var(--muted); }
+nav a { margin-left: 0.5rem; }
+main { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+footer { color: var(--muted); font-size: 0.8rem; text-align: center; padding: 2rem 1rem; border-top: 1px solid var(--line); }
+
+.lede { color: var(--muted); max-width: 850px; }
+.note { color: var(--muted); font-size: 0.85rem; }
+.label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; margin: 0.6rem 0 0.3rem; }
+.warn { color: var(--amber); border-left: 3px solid var(--amber); padding-left: 0.7rem; }
+.ok { color: var(--good); border-left: 3px solid var(--good); padding-left: 0.7rem; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.2rem; margin-top: 1.2rem; }
+.card, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1.2rem 1.4rem; }
+.panel { margin: 1.2rem 0; overflow-x: auto; }
+.rules { color: var(--muted); font-family: var(--mono); margin-top: -0.4rem; }
+.big { font-size: 1.8rem; font-weight: 800; color: var(--amber); }
+.links { display: flex; gap: 1.2rem; flex-wrap: wrap; }
+
+/* number balls (split-flap feel) */
+.balls { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.balls.inline { display: inline-flex; vertical-align: middle; }
+.ball {
+  font-family: var(--mono); font-weight: 600; min-width: 2.4rem; height: 2.4rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #22262d; border: 1px solid #3a404a; border-radius: 4px;
+  box-shadow: inset 0 -1.2rem 0 rgba(0,0,0,0.25);
+}
+.ball.small { min-width: 1.9rem; height: 1.9rem; font-size: 0.9rem; }
+.ball.bonus { border-color: var(--amber); color: var(--amber); }
+
+/* tables */
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th { text-align: left; color: var(--muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase;
+     letter-spacing: 0.06em; border-bottom: 1px solid var(--line); padding: 0.4rem 0.5rem; }
+td { border-bottom: 1px solid #20242a; padding: 0.35rem 0.5rem; white-space: nowrap; }
+th.wide { width: 30%; }
+tr.chance td { color: var(--muted); font-style: italic; }
+tr.baseline td { color: var(--muted); }
+td.move small { font-size: 0.7rem; margin-left: 0.2rem; }
+td.move.U small { color: var(--up); }
+td.move.D small { color: var(--down); }
+td.move.S small { color: var(--same); }
+
+/* z bars: center = chance, amber line = edge bar */
+.zbar { position: relative; display: block; height: 0.8rem; background: #20242a; border-radius: 2px; min-width: 160px; }
+.zbar::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }
+.zline { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--amber); }
+.zfill { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; }
+.zfill.pos { background: #6f7b8a; }
+.zfill.neg { background: #4a525d; }
+.zfill.edge { background: var(--good); }
+
+.pill { font-family: var(--mono); font-size: 0.75rem; padding: 0.1rem 0.5rem; border-radius: 10px; border: 1px solid var(--line); }
+.pill.hot, .pill.validated { color: var(--good); border-color: var(--good); }
+.pill.fading, .pill.none { color: var(--muted); }
+.pill.weak, .pill.neutral { color: var(--text); }
+
+/* verdict */
+.verdict { border-radius: 6px; padding: 1rem 1.4rem; margin: 1.2rem 0; border: 1px solid; }
+.verdict h2 { margin-bottom: 0.4rem; }
+.verdict.weak { border-color: var(--amber-dim); background: #1d1810; }
+.verdict.good { border-color: var(--good); background: #122017; }
+.verdict.good h2 { color: var(--good); }
+button {
+  font-family: var(--mono); background: var(--amber); color: #111; border: 0; border-radius: 4px;
+  padding: 0.6rem 1.1rem; font-weight: 600; cursor: pointer;
+}
+button:disabled { background: #2a2f37; color: var(--muted); cursor: default; }
+.controls { color: var(--muted); }
+.controls input { width: 5rem; background: #22262d; color: var(--text); border: 1px solid var(--line); padding: 0.3rem; font-family: var(--mono); }
+.controls button { padding: 0.35rem 0.8rem; }
+
+/* Tetris-style grid */
+.grid { display: flex; flex-direction: column; gap: 2px; }
+.gridrow { display: flex; align-items: center; gap: 0.6rem; }
+.rowlabel { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); width: 10rem; flex: none; white-space: nowrap; }
+.cells { display: grid; grid-template-columns: repeat(var(--pool), 1fr); gap: 2px; flex: 1; min-width: calc(var(--pool) * 16px); }
+.cell { height: 16px; background: #1e2228; border-radius: 2px; font-family: var(--mono); font-size: 0.6rem;
+        display: flex; align-items: center; justify-content: center; color: #111; font-weight: 600; }
+.cell.tick { background: #252a31; }
+.cell.on.U { background: var(--up); }
+.cell.on.D { background: var(--down); }
+.cell.on.S { background: var(--same); }
+.cell.on.N { background: var(--text); }
+.key { font-family: var(--mono); font-size: 0.8rem; padding: 0 0.4rem; border-radius: 2px; color: #111; font-weight: 600; }
+.key.U { background: var(--up); } .key.D { background: var(--down); } .key.S { background: var(--same); }
+.sig { color: var(--amber); font-size: 1.1rem; letter-spacing: 0.15em; }
+
+.compare { display: flex; flex-direction: column; gap: 1rem; }
+.example { border: 1px solid var(--line); border-radius: 4px; padding: 0.4rem 0.8rem 0.7rem; }
+.example.now { border-color: var(--amber-dim); }
+.gridrow.matched .rowlabel { color: var(--amber); }
+.gridrow.after .rowlabel { color: var(--text); font-weight: 600; }
+.gridrow.after .rowlabel::after { content: " \25C2 next"; color: var(--amber); }
+.gridrow.unknown .cells.q { display: flex; height: 16px; align-items: center; justify-content: center;
+  border: 1px dashed var(--amber-dim); color: var(--amber); font-family: var(--mono); font-size: 0.75rem; }
+
+
+  /* add-a-draw form */
+.drawform { display: flex; flex-wrap: wrap; gap: 0.8rem 1.2rem; align-items: flex-end; }
+.drawform label { display: flex; flex-direction: column; gap: 0.3rem; color: var(--muted); font-size: 0.8rem;
+  text-transform: uppercase; letter-spacing: 0.06em; }
+.drawform input, .drawform select { background: #22262d; color: var(--text); border: 1px solid var(--line);
+  border-radius: 4px; padding: 0.5rem; font-family: var(--mono); font-size: 1rem; }
+.drawform .numbers { display: flex; gap: 0.4rem; }
+.drawform .numbers input { width: 4.2rem; text-align: center; }
+.drawform .bonuslabel input { width: 4.2rem; text-align: center; border-color: var(--amber); }
+button.small { padding: 0.2rem 0.6rem; font-size: 0.75rem; background: #2a2f37; color: var(--text); }
+.tag { font-family: var(--mono); font-size: 0.75rem; padding: 0.05rem 0.45rem; border-radius: 3px;
+  border: 1px solid var(--line); color: var(--muted); }
+.tag.manual { border-color: var(--amber); color: var(--amber); }
