@@ -15,11 +15,13 @@ Bonus-ball methods (games with a bonus ball, like the Millionaire Ball):
   can be repeated exactly.
 - pool / bonus_pool: the game's number range, from engine/games.py.
 
-These first methods are the classic "hot / cold / due" ideas. They are
-here to be TESTED, not because they are expected to work.
+The classic "hot / cold / due" ideas and the Phase 2 movement methods
+are all here to be TESTED, not because they are expected to work.
 """
 from collections import Counter
 from functools import partial
+
+from engine.movement import STORE
 
 
 # ---------- main numbers ----------
@@ -96,3 +98,46 @@ BONUS_METHODS = {
     "hot_30": partial(hot_bonus, window=30),
     "repeat_last": repeat_last_bonus,
 }
+
+
+# ---------- movement methods (Phase 2) ----------
+
+
+def _rank(votes, k, rng, pool):
+    ranked = sorted(range(1, pool + 1), key=lambda x: (-votes[x], rng.random()))
+    return sorted(ranked[:k])
+
+
+def movement_match(history, k, rng, pool, length=1, loose=False):
+    """Find past moments whose last `length` moves look like the latest
+    ones, take the move that came NEXT each time, apply it to the current
+    draw's positions, and vote. No matches -> random pick."""
+    STORE.update(history)
+    _, matches = STORE.analogs(len(history), length, loose)
+    current = history[-1].numbers
+    votes = Counter()
+    for j in matches:
+        for value, step in zip(current, STORE.deltas[j + 1]):
+            if 1 <= value + step <= pool:
+                votes[value + step] += 1
+    return _rank(votes, k, rng, pool)
+
+
+def trend(history, k, rng, pool, mode="continue"):
+    """Each position repeats its last move ("continue") or undoes it
+    ("reverse"). Competing hypotheses, tested side by side."""
+    prev, cur = history[-2].numbers, history[-1].numbers
+    votes = Counter()
+    for p, c in zip(prev, cur):
+        x = c + (c - p) if mode == "continue" else c - (c - p)
+        if 1 <= x <= pool:
+            votes[x] += 1
+    return _rank(votes, k, rng, pool)
+
+
+METHODS.update({
+    "move_match_1": partial(movement_match, length=1, loose=False),
+    "move_match_2": partial(movement_match, length=2, loose=True),
+    "trend_cont": partial(trend, mode="continue"),
+    "trend_rev": partial(trend, mode="reverse"),
+})
